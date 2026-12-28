@@ -1,0 +1,35 @@
+{
+  "name": "t-wrap",
+  "productName": "T-Wrap",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "description": "T-Wrap vehicle wrap design studio",
+  "author": "T-Wrap",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "desktop": "npm run build && electron .",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "test": "node --test tests/*.cjs"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "0.187.0",
+    "lucide-react": "0.511.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.187.0",
+    "vite": "^6.3.5",
+    "typescript": "^5.8.3",
+    "electron": "45.6.2",
+    "playwright-core": "^1.66.0",
+    "@electron/asar": "^3.4.1",
+    "rcedit": "^4.0.1",
+    "sharp": "^0.35.5"
+  }
+}
