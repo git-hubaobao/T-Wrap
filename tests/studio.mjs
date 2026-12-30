@@ -63,6 +63,7 @@ try {
   assert(Math.abs(Number(await page.getByLabel('X', { exact: true }).inputValue()) - 542) < 3)
   await shot('text')
   await page.keyboard.press('Control+z')
+  await page.waitForFunction(() => document.querySelector('input[aria-label="X"]')?.value === '512')
   assert.equal(await page.getByLabel('X', { exact: true }).inputValue(), '512')
   await page.keyboard.press('Control+y')
   await page.getByTitle('添加画笔').click()

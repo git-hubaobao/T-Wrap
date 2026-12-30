@@ -184,6 +184,79 @@ try {
   assert.ok((await value('Y')) < 180, 'double click should relocate from door to front')
   await page.keyboard.press('Escape')
   assert.equal(await btn('查看车身').getAttribute('aria-pressed'), 'true')
+
+  // Both pre-refresh models must support drag across the physical door seam,
+  // 2D write-back and a real file reopen after switching to an unrelated UV map.
+  const savePng = async (name) => {
+    await btn('导出 PNG').click()
+    await btn('保存 PNG').waitFor()
+    return download(name, () => btn('保存 PNG').click())
+  }
+  for (const model of ['model3', 'modely']) {
+    const select = page.getByLabel('车型模板')
+    await select.selectOption(model)
+    await wait()
+    await btn('文件').click()
+    await btn('新建项目').click()
+    await btn('新建空白项目').click()
+    await btn('侧视').click()
+    await btn('编辑贴图').click()
+    await wait()
+    assert.equal(await page.locator('.stage').evaluate((el) => el.scrollLeft), 0, 'preview shifted')
+    await page.locator('input[type=file]').first().setInputFiles({ name: 'Racing.png', mimeType: 'image/png', buffer })
+    await page.getByText('Racing.png', { exact: true }).waitFor()
+    await wait()
+    await mouse.dblclick(cx - 92, cy + 7)
+    await wait()
+    const start = await value('Y')
+    assert.ok(start > 350 && start < 445, model + ' missed front door')
+    await drag(cx - 92, cy + 7, 145, 2)
+    const end = await value('Y')
+    assert.ok(end > 550 && end < 625, model + ' missed rear door')
+    await shot(model + '-across')
+    await page.keyboard.press('Control+z')
+    await wait()
+    assert.equal(await value('Y'), start)
+    await page.keyboard.press('Control+y')
+    await wait()
+    assert.equal(await value('Y'), end)
+    await btn('2D 编辑').click()
+    await shot(model + '-flat')
+    assert.equal(await value('Y'), end)
+    const file = model + '.twrap'
+    const saved = JSON.parse(await download(file, () => page.keyboard.press('Control+s')))
+    assert.equal(saved.model, model)
+    assert.equal(saved.layers.at(-1).y, end)
+    assert.equal(saved.layers.at(-1).stitch, true)
+    const original = await savePng(model + '.png')
+    await select.selectOption('cybertruck')
+    await wait()
+    await page.locator('input[type=file]').last().setInputFiles(path.join(out, file))
+    await page.waitForFunction((id) => document.querySelector('select[aria-label="车型模板"]').value === id, model)
+    await wait()
+    assert.equal(await value('Y'), end)
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
+    await btn('3D 预览').click()
+    await btn('侧视').click()
+    await shot(model + '-restored')
+    const reopened = await savePng(model + '-reopened.png')
+    assert.ok(reopened.equals(original), model + ' PNG changed on reopen')
+    const data = await sharp(original).ensureAlpha().raw().toBuffer()
+    const mask = await sharp('public/templates/' + model + '.png').ensureAlpha().raw().toBuffer()
+    assert.equal(data.length, mask.length)
+    for (let i = 3; i < data.length; i += 4) assert.equal(data[i], mask[i])
+    const [left, right, top, seam, bottom] = model === 'model3' ? [90, 185, 405, 610, 782] : [50, 170, 320, 538, 735]
+    const doors = [0, 0]
+    for (let y = top; y < bottom; y++) {
+      for (let x = left; x < right; x++) {
+        const i = 4 * (y * 1024 + x)
+        if (data[i + 1] > 220 && data[i + 2] < 100 && data[i + 3] === 255) doors[y < seam ? 0 : 1]++
+      }
+    }
+    assert.ok(doors.every((n) => n > 1000), model + ' decal missing from exported door panels')
+    console.log({ model, start, end, doors, bytes: original.length })
+    await page.keyboard.press('Escape')
+  }
   assert.deepEqual(errors, [])
   console.log({ pack, moved, placed, final, front, back, bytes: png.length })
 } finally {

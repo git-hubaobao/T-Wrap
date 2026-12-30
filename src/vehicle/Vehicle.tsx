@@ -1,10 +1,8 @@
 import React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { pickup, sedan } from './surfaces'
+import { loadVehicle } from './load'
 import { contactShadow, lighting, release } from './studio'
 import { vehicleInteraction, type VehicleEdit, type PickPlacement } from './interaction'
 
@@ -19,7 +17,7 @@ export type VehicleProps = {
   picker?: React.RefObject<PickPlacement | undefined>
 }
 const directions = {
-  perspective: [0.851, 0.306, -1],
+  perspective: [0.8, 0.207, -1],
   side: [0, 0.002, -1],
   front: [1, 0.002, 0],
   back: [-1, 0.002, 0],
@@ -31,7 +29,8 @@ function setup(container: HTMLDivElement, model: string, report: (s: string) => 
   const scene = new T.Scene()
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' })
   const camera = new T.PerspectiveCamera(25, 1, 0.05, 80)
-  const distance = truck ? 12 : 10
+  const long = model.startsWith('models') || model.startsWith('modelx') || model === 'modely-l'
+  const distance = truck ? 12 : long ? 10.7 : 10
   const element = renderer.domElement
   Object.assign(element.style, { display: 'block', height: '100%', width: '100%', cursor: 'grab' })
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
@@ -88,25 +87,21 @@ function setup(container: HTMLDivElement, model: string, report: (s: string) => 
   map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   const material = new T.MeshPhysicalMaterial({
     map,
-    metalness: 0.11,
-    roughness: 0.35,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.225,
+    metalness: 0.18,
+    roughness: 0.39,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.26,
     side: T.DoubleSide,
   })
-  const url = import.meta.env.BASE_URL + 'vehicle/' + (truck ? 'truck' : 'model') + '.glb'
   let edit: VehicleEdit | undefined
   let interaction: ReturnType<typeof vehicleInteraction> | undefined
-  new GLTFLoader()
-    .setMeshoptDecoder(MeshoptDecoder)
-    .loadAsync(url)
-    .then((gltf) => {
+  loadVehicle(model, material)
+    .then((car) => {
       if (dead) {
-        release(gltf.scene)
+        release(car)
         return
       }
-      const car = truck ? pickup(gltf.scene, material) : sedan(gltf.scene, material, model)
-      scene.add(car, contactShadow(truck))
+      scene.add(car, contactShadow(car))
       interaction = vehicleInteraction(element, car, material, camera, controls, model)
       interaction.update(edit)
       ready = true

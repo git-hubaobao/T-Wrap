@@ -81,7 +81,12 @@ async function transport(
   try {
     if (bridge) {
       // Serialize multipart once. The boundary in the header must match the bytes sent by Electron.
-      const payload: Payload = { id: crypto.randomUUID(), action, url: url.href, apiKey: key?.trim() }
+      const payload: Payload = {
+        id: crypto.randomUUID(),
+        action,
+        url: url.href,
+        apiKey: key?.trim(),
+      }
       if (body) {
         payload.body = await request.arrayBuffer()
         payload.contentType = request.headers.get('content-type')!
@@ -108,7 +113,10 @@ async function transport(
         },
       }),
     )
-    return { status: response.status, bytes: await new Response(limited).arrayBuffer() }
+    return {
+      status: response.status,
+      bytes: await new Response(limited).arrayBuffer(),
+    }
   } catch {
     signal.throwIfAborted()
     if (action === 'download')
@@ -120,7 +128,7 @@ async function transport(
   }
 }
 
-function json(reply: Reply, key: string) {
+function json(reply: Reply, key: string, transfer = false) {
   let result
   try {
     result = JSON.parse(new TextDecoder().decode(reply.bytes))
@@ -136,7 +144,21 @@ function json(reply: Reply, key: string) {
       429: '请检查额度和请求频率',
     }
     const message = result?.error?.message ?? result?.message
+    // A gateway may echo the private prompt or image data in its error message.
+    if (
+      transfer &&
+      ([400, 415, 422, 501].includes(reply.status) ||
+        (result?.error && reply.status === 200) ||
+        (typeof message === 'string' &&
+          /image\[\]|multiple images|one image|single image|多图|单图/i.test(message)))
+    )
+      throw new Error(
+        '接口错误 ' +
+          reply.status +
+          ' · 请确认接口和模型支持通过 image[] 同时提交原图和目标模板。未自动重试。',
+      )
     const detail =
+      !transfer &&
       typeof message === 'string' &&
       !/ITASHA|Creative brief:|Placement metadata|ZONE:|DECORATION:/i.test(message)
         ? message
@@ -205,13 +227,24 @@ function decodeImage(value: string) {
   throw new Error('图片数据无效或过大，请使用 PNG、JPEG 或 WebP。')
 }
 
-function editBody(fields: Record<string, string | number>, reference: string) {
-  const { data, ext } = decodeImage(reference)
+type Reference = string | [source: string, guide: string]
+
+function editBody(fields: Record<string, string | number>, reference: Reference) {
   const form = new FormData()
   for (const [name, value] of Object.entries(fields)) form.set(name, String(value))
-  const bytes = new Uint8Array(data.length)
-  for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i)
-  form.set('image', new Blob([bytes], { type: 'image/' + ext }), 'wrap.' + ext)
+  const append = (value: string, name: 'wrap' | 'source' | 'target') => {
+    const { data, ext } = decodeImage(value)
+    if (name === 'target' && ext !== 'png') throw new Error('目标模板必须为 PNG 图片。')
+    const bytes = new Uint8Array(data.length)
+    for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i)
+    const file = new Blob([bytes], { type: 'image/' + ext })
+    form.append(name === 'wrap' ? 'image' : 'image[]', file, name + '.' + ext)
+  }
+  if (typeof reference === 'string') append(reference, 'wrap')
+  else {
+    append(reference[0], 'source')
+    append(reference[1], 'target')
+  }
   return form
 }
 
@@ -243,14 +276,35 @@ export function generate(
   reference?: string,
   signal?: AbortSignal,
 ): Promise<string> {
+  return requestImage(config, prompt, reference, signal)
+}
+
+export function generateTransfer(
+  config: AiConfig,
+  prompt: string,
+  source: string,
+  guide: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  return requestImage(config, prompt, [source, guide], signal)
+}
+
+function requestImage(
+  config: AiConfig,
+  prompt: string,
+  reference?: Reference,
+  signal?: AbortSignal,
+): Promise<string> {
   return timed(signal, 300000, async (s) => {
+    const transfer = Array.isArray(reference)
+    const nativeAlpha = !transfer && !localMatte(config)
     const fields: Record<string, string | number> = {
       model: config.model.trim(),
       prompt: prompt.trim(),
       size: '1024x1024',
       n: 1,
     }
-    if (!localMatte(config)) {
+    if (nativeAlpha) {
       fields.background = 'transparent'
       fields.output_format = 'png'
     }
@@ -262,13 +316,9 @@ export function generate(
     const reply = await transport(action, url, s, config.apiKey, body)
     let result
     try {
-      result = json(reply, config.apiKey)
+      result = json(reply, config.apiKey, transfer)
     } catch (error) {
-      if (
-        !localMatte(config) &&
-        error instanceof Error &&
-        /background|transparen|output_format/i.test(error.message)
-      )
+      if (nativeAlpha && error instanceof Error && /background|transparen|output_format/i.test(error.message))
         throw Error('接口不支持透明参数时，可在 API 设置中选择「本地去底」后重新生成。' + error.message)
       throw error
     }

@@ -15,10 +15,10 @@ export function lighting(renderer: T.WebGLRenderer, scene: T.Scene) {
       0.025 +
       0.08 * soft((y - 0.25) * 6) +
       0.15 * soft((y - 0.6) * 4) +
-      2.4 * panel(0.46, 0.804, 0.28, 0.075, 0.045) +
-      2 * panel(0.12, 0.69, 0.096, 0.04, 0.019) +
-      3.8 * panel(0.863, 0.647, 0.065, 0.11, 0.042) +
-      2.8 * panel(0.695, 0.564, 0.029, 0.08, 0.015) +
+      1.5 * panel(0.46, 0.804, 0.28, 0.094, 0.08) +
+      1.4 * panel(0.12, 0.69, 0.096, 0.04, 0.035) +
+      2.6 * panel(0.863, 0.647, 0.065, 0.11, 0.06) +
+      2.1 * panel(0.695, 0.564, 0.029, 0.08, 0.022) +
       2.5 * panel(0.28, 0.556, 0.077, 0.014, 0.006) +
       1.85 * panel(0.537, 0.57, 0.036, 0.047, 0.008) +
       0.52 * panel(0.5, 0.435, 0.5, 0.019, 0.018)
@@ -30,18 +30,34 @@ export function lighting(renderer: T.WebGLRenderer, scene: T.Scene) {
   const generator = new T.PMREMGenerator(renderer)
   const target = generator.fromEquirectangular(env)
   scene.environment = target.texture
-  scene.environmentIntensity = 0.86
+  scene.environmentIntensity = 0.76
   generator.dispose()
   env.dispose()
-  const key = new T.DirectionalLight(0xfffdf6, 1.39)
-  key.position.set(4, 6, -4)
-  const rim = new T.DirectionalLight(0xe1eeff, 1.22)
+  const key = new T.DirectionalLight(0xfffdf9, 0.99)
+  key.position.set(4, 5, -4)
+  const rim = new T.DirectionalLight(0xe1eeff, 0.74)
   rim.position.set(-4, 4, 3)
-  scene.add(key, rim, new T.HemisphereLight(0xf6f9ff, 0x827f83, 0.55))
+  scene.add(key, rim, new T.HemisphereLight(0xf6f9ff, 0x898993, 0.55))
   return target
 }
 
-export function contactShadow(truck: boolean) {
+export function contactShadow(car: T.Group) {
+  // Project the lowest tread vertices onto the floor so a long-wheelbase
+  // variant, asymmetric overhangs or wider tracks don't shift the shadows.
+  car.updateMatrixWorld(true)
+  const wheels = Array.from({ length: 4 }, () => new T.Box3())
+  const point = new T.Vector3()
+  let halfLength = 0
+  car.traverse((mesh) => {
+    if (!(mesh instanceof T.Mesh)) return
+    const pos = mesh.geometry.getAttribute('position')
+    for (let i = 0; i < pos.count; i++) {
+      point.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
+      halfLength = Math.max(halfLength, Math.abs(point.x))
+      if (point.y > 0.045 || Math.abs(point.z) < 0.5 || Math.abs(point.x) < 0.9) continue
+      wheels[(point.x > 0 ? 2 : 0) + (point.z > 0 ? 1 : 0)].expandByPoint(point)
+    }
+  })
   const canvas = document.createElement('canvas')
   canvas.width = 1024
   canvas.height = 512
@@ -61,16 +77,13 @@ export function contactShadow(truck: boolean) {
     ctx.fillRect(-1, -1, 2, 2)
     ctx.restore()
   }
-  const stretch = truck ? 1.23 : 1
-  blob(0, 0, 3.2 * stretch, 1.82, 0.55)
-  for (const i of [-1, 1]) {
-    blob(i * 1.14 * stretch, 0, 1.48 * stretch, 1.29, 0.91)
-    for (const j of [-1, 1]) {
-      const x = truck ? i * 1.82 + 0.14 : i * 1.435 + 0.04,
-        y = j * (truck ? 0.855 : 0.797)
-      blob(x, y, 0.67, 0.36, 0.95)
-      blob(x, y, 0.29, 0.226, 1)
-    }
+  blob(0, 0, halfLength * 1.12, 1.29, 0.63)
+  for (const i of [-1, 1]) blob(i * halfLength * 0.51, 0, halfLength * 0.57, 1.04, 0.98)
+  for (const box of wheels) {
+    if (box.isEmpty()) continue
+    const { x, z } = box.getCenter(point)
+    blob(x, z, 0.48, 0.31, 0.96)
+    blob(x, z, 0.225, 0.18, 1)
   }
   const material = new T.MeshBasicMaterial({
     map: new T.CanvasTexture(canvas),

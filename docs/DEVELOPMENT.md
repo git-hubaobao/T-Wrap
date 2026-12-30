@@ -1,15 +1,18 @@
-# 从源码开发 T-Wrap 1.4.0
+# 从源码开发 T-Wrap 1.5.0
 
-当前稳定版标签为 `v1.4.0`。本地 `main` 作为持续开发的起点，新功能分支使用 `codex/` 前缀。应用版本由 `package.json` 管理，工程格式版本仍为 1。
+当前稳定版标签为 `v1.5.0`。本地 `main` 作为持续开发的起点，新功能分支使用 `codex/` 前缀。应用版本由 `package.json` 管理，工程格式版本仍为 1。
 
 ## 首次启动
 
 在 Windows x64 和 Node.js 24 环境中，从项目根目录运行。首次安装需要可用的 npm 包及 Electron 运行时下载来源或本地缓存。浏览器测试使用已安装的 Chrome。
 
 ```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Setup-Templates.ps1
 npm ci
 npm run dev
 ```
+
+首次初始化会下载并校验官方模板。源码版写入 public/templates，解压后的发行版写入 resources/app/dist/templates。公开 ZIP 不包含模板或下载缓存，请先压缩干净的包，再在独立解压目录运行初始化和测试。
 
 关闭开发服务器后可运行 `npm run desktop` 构建并启动 Electron。普通启动会使用本机 T-Wrap 配置，自动化回归采用独立用户目录。
 
@@ -37,9 +40,11 @@ node tests/alpha.mjs
 node tests/parts.mjs
 node tests/itasha.mjs
 node tests/seams.mjs
+node tests/vehicle-models.mjs
+node tests/transfer-ui.mjs
 ```
 
-以上分别覆盖接口、Electron 进程通信、透明像素、模板及图层拆分、痛车构图、连续取样与导出。模型服务使用本地模拟响应。更改生成流程后检查请求次数、附件清空、取消、失败后图层保留和 API 密钥保护。
+以上分别覆盖接口、Electron 进程通信、透明像素、模板及图层拆分、痛车构图、连续取样与导出、12 款车型的多视角与 UV 验证、换车型界面。模型服务使用本地模拟响应。更改生成流程后检查请求次数、附件清空、取消、失败后图层保留和 API 密钥保护。
 
 工程沿用 version 1。缺失 stitch 字段时以原模板坐标合成。开启后先在连续坐标系绘制图层，以预乘透明度插值回模板，最后按图层正常混合并裁切。坐标映射以 GLB 和本地近似 UV 为依据，不代表车机的原始三维数据。检查材质分组、网格位置或 UV 变化时，同时复测双门、前盖和侧裙。拆分得到的层已在模板坐标系，不能再次自动拼接。
 
@@ -56,10 +61,14 @@ node tests/seams.mjs
     if ($LASTEXITCODE) { throw '打包失败' }
     node scripts/examples.mjs
     if ($LASTEXITCODE) { throw '示例生成失败' }
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $env:TWRAP_OUT 'Setup-Templates.ps1')
+    if ($LASTEXITCODE) { throw '验证包初始化失败' }
     node tests/studio.mjs --pack
     if ($LASTEXITCODE) { throw '编辑器验证失败' }
     node tests/surface-ui.mjs --pack
     if ($LASTEXITCODE) { throw '三维贴图编辑验证失败' }
+    node tests/transfer-desktop.mjs --pack
+    if ($LASTEXITCODE) { throw '全车型转换验证失败' }
     node tests/provider-ui.mjs --pack
     if ($LASTEXITCODE) { throw '生成面板验证失败' }
   } finally {
@@ -72,6 +81,6 @@ node tests/seams.mjs
 
 定版前检查版本号、锁文件、[更新记录](../CHANGELOG.md)、使用说明、模型署名与应用内帮助。未设置 `TWRAP_OUT` 时，`npm run pack` 默认创建 `release/T-Wrap-<版本>`，目标已存在则终止。随后运行 `node scripts/examples.mjs` 添加 Examples。打包和生成示例均不会自动生成 ZIP。创建压缩包时包含整个版本目录，并验证解压后的文件与原目录一致。
 
-当前发行目录为 `release/T-Wrap-1.4.0/`，压缩包为 `release/T-Wrap-1.4.0-Windows-x64.zip`。包内的 `使用说明.md`、`CHANGELOG.md` 和 `docs/` 从源码同步。更正随包说明时也应重新打包并验证。独立测试产生的截图、临时用户目录和草稿位于 `output/`，清理前需区分自动化产物与个人作品。
+当前发行目录为 `release/T-Wrap-1.5.0/`，压缩包为 `release/T-Wrap-1.5.0-Windows-x64.zip`。包内的 `使用说明.md`、`CHANGELOG.md` 和 `docs/` 从源码同步。更正随包说明时也应重新打包并验证。独立测试产生的截图、临时用户目录和草稿位于 `output/`，清理前需区分自动化产物与个人作品。
 
-源码由 Git 管理。独立设计、密钥、软件发行包、测试用户目录与缓存均不提交。可用 `git switch -c codex/restore-1.4.0 v1.4.0` 从当前稳定版创建独立分支。个人作品需要单独备份。切勿把服务商密钥写入示例或工程。
+源码由 Git 管理。独立设计、密钥、软件发行包、测试用户目录与缓存均不提交。可用 `git switch -c codex/restore-1.5.0 v1.5.0` 从当前稳定版创建独立分支。个人作品需要单独备份。切勿把服务商密钥写入示例或工程。

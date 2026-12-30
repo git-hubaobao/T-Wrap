@@ -8,7 +8,7 @@
 
 **Windows x64**　·　**12 套车型模板**　·　**本地编辑**　·　**MIT 源码**
 
-[下载 Windows 版](https://github.com/git-hubaobao/T-Wrap/releases/download/v1.4.0/T-Wrap-1.4.0-Windows-x64.zip)　 /　[快速上手](#快速上手)　 /　[车身编辑](#直接在车身上编辑)　 /　[开发说明](docs/DEVELOPMENT.md)　 /　[更新记录](CHANGELOG.md)
+[下载 Windows 版](https://github.com/git-hubaobao/T-Wrap/releases/download/v1.5.0/T-Wrap-1.5.0-Windows-x64.zip)　 /　[快速上手](#快速上手)　 /　[车身编辑](#直接在车身上编辑)　 /　[开发说明](docs/DEVELOPMENT.md)　 /　[更新记录](CHANGELOG.md)
 
 ![《酒馆女神》在 T-Wrap 中的 3D 车身预览](docs/gallery/studio.png)
 
@@ -97,12 +97,21 @@
 
 如需进一步编辑，选中图片，在右侧「图层属性」底部点击「按车身部件拆分」。软件按官方模板的独立区域生成可分别移动、调色、隐藏的图片层，并隐藏原图。连成一片的面板仍在一起。拆分不会识别画面中的人物、文字或物体。修改不同车型前建议另存一份，切换车型不会自动重排自定义图层。
 
+## AI 换车型
+
+直接切换车型不会自动重排自定义图层。要把已有涂装改到另一款车上，建议先另存原项目，再按以下步骤操作。
+
+1. 在「车型模板」下点击「AI 换车型」。选择本地 JPG、PNG 或 WebP 车贴展开图，或使用当前涂装。
+2. 选择目标车型、年款和版本。原车型可以留空，也可以补充说明，例如「保留两侧 01 编号和前盖黑色中线」。
+3. 开始转换后，程序向已配置的服务商发送原车贴和目标模板，发起 1 次可能计费的双图编辑请求。服务商和模型需支持双图编辑，程序不会自动重试。
+4. 程序在本地按目标模板裁切结果，自动拆成可编辑的板件图层，并隐藏保留「AI 原始返回图」。AI 可能改变文字、标志或图案位置，请在预览中核对编号、接缝和左右方向后再应用。未应用时草稿保持不变，应用后可按 Ctrl + Z 撤销。
+
 ## 适用范围
 
 - 12 套官方模板覆盖 Model 3、Y、Y L、S、X 与 Cybertruck 的多个版本。PNG 优先按原模板尺寸导出，超过 1 MB 会自动降低分辨率。Cybertruck 编辑坐标为方形，导出会恢复 4∶3。详见 [模板和传输](docs/templates.md)。
-- Model 3 与 Cybertruck 有独立的第三方 3D 参考模型。其他车型沿用调整过比例的 Model 3 网格。贴图通过车身分区近似投影，接缝、形状、反光等以车机为准。请先在车机验证。本工具不输出实体车贴施工文件。
+- 12 种车型各有对应的 3D 车身和 UV 映射。经典款 Model 3、Model Y 与改款分开，部分年款和性能版由同系列参考模型改造。预览、点选与自动拼接使用相同的车漆面。映射按官方展开图拟合，接缝、形状与反光请在车机核对。本工具不输出实体车贴施工文件。
 - 图像生成使用 OpenAI 兼容协议，模型可用性取决于服务商和账号。[接口说明](docs/ai.md) 列出了请求方式、预设名称和常见错误。
-- 本项目是独立工具，与 Tesla 无隶属关系。官方模板仓库未见单独 LICENSE 文件，公开分发前请确认模板许可。Model 3 由 RBLXSupercars 制作、brandonleong28 上传，Cybertruck 由 Nieve5677 上传，均按 CC BY 4.0 署名，经过 Tesla Studio 处理及 T-Wrap 重新分片与投影。源代码目录见 public/vehicle/README.md，Windows 包见 docs/vehicle/README.md。
+- 本项目是独立工具，与 Tesla 无隶属关系。官方模板仓库未见单独 LICENSE 文件，公开分发前请确认模板许可。第三方参考模型采用 CC BY 4.0 或 MIT 许可。源代码目录见 public/vehicle/README.md，Windows 包见 docs/vehicle/README.md。
 
 ## 源码开发与验收
 
@@ -113,10 +122,11 @@
 - node tests/alpha.mjs 检查透明边缘、纯色去底和不可靠背景拒绝逻辑。
 - node tests/parts.mjs 使用 Chrome 检查 12 个模板的分区方向、接缝、单区改绘、反向提取、图层拆分及序列化后的像素差异。
 - node tests/itasha.mjs 用合成素材检查痛车跨门排版、透明配饰和不同宽高比的区域边界。
+- node tests/vehicle-models.mjs 检查每款车的车身差异、UV 分区、射线命中与 PNG 蒙版，输出四视角预览。node tests/transfer-ui.mjs 使用模拟接口验证换车型、预览、拆分和撤销。node tests/transfer-desktop.mjs --pack 验证 Windows 包内的 12 个目标车型。
 - node tests/seams.mjs 检查 12 套模板的拼接取样、导出蒙版与工程兼容性。构建后使用 node tests/surface-ui.mjs 检查 3D 交互和跨门导出，追加 --pack 验证 Windows 包。
 - 构建后使用 node tests/studio.mjs 和 node tests/provider-ui.mjs 验证真实 Electron 界面。追加 --pack 可验证 Windows 包。测试均使用独立的本地目录和模拟接口。
 
 
 ## 许可与署名
 
-原创程序代码按 [MIT](LICENSE) 开源。品牌标识、示例插画、截图和涂装素材不包含在代码许可中。3D 模型采用 CC BY 4.0，详见[作者与改动说明](public/vehicle/README.md)。[车型模板](docs/templates.md)由用户从 Tesla 官方仓库获取。本项目与 Tesla 无隶属关系。
+原创程序代码按 [MIT](LICENSE) 开源。品牌标识、示例插画、截图和涂装素材不包含在代码许可中。3D 模型采用 CC BY 4.0 或 MIT 许可，详见[作者与改动说明](public/vehicle/README.md)。[车型模板](docs/templates.md)由用户从 Tesla 官方仓库获取。本项目与 Tesla 无隶属关系。

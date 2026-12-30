@@ -58,6 +58,7 @@ import { artworkFrom, composeZone, zoneReference, titles } from './ai/composite'
 import { decorationLayer } from './ai/decoration'
 import { prepareReference, wrapPrompt, decorationPrompt, type Reference } from './ai/wrap'
 import Settings, { loadConfig, options, Modal, type Profile } from './Settings'
+import TransferDialog from './TransferDialog'
 import Inspector from './Inspector'
 import { Board, type Frame, type Tool } from './Board'
 import type { VehicleProps } from './vehicle/Vehicle'
@@ -65,22 +66,46 @@ import type { PickPlacement } from './vehicle/interaction'
 const Vehicle = lazy(() => import('./vehicle/Vehicle'))
 import './style.css'
 
-type History = { past: Project[]; doc: Project; future: Project[]; key: string; time: number }
+type History = {
+  past: Project[]
+  doc: Project
+  future: Project[]
+  key: string
+  time: number
+}
 type Action = 'undo' | 'redo' | { update: (p: Project) => Project; key: string; time: number }
 function reduce(h: History, a: Action): History {
   const { past, doc, future } = h
   if (a === 'undo')
     return past.length
-      ? { past: past.slice(0, -1), doc: past.at(-1)!, future: [doc, ...future], key: '', time: 0 }
+      ? {
+          past: past.slice(0, -1),
+          doc: past.at(-1)!,
+          future: [doc, ...future],
+          key: '',
+          time: 0,
+        }
       : h
   if (a === 'redo')
     return future.length
-      ? { past: [...past, doc], doc: future[0], future: future.slice(1), key: '', time: 0 }
+      ? {
+          past: [...past, doc],
+          doc: future[0],
+          future: future.slice(1),
+          key: '',
+          time: 0,
+        }
       : h
   const next = a.update(doc)
   if (next === doc) return h
   const merge = a.key && h.key === a.key && a.time - h.time < 800
-  return { past: merge ? past : [...past.slice(-49), doc], future: [], doc: next, key: a.key, time: a.time }
+  return {
+    past: merge ? past : [...past.slice(-49), doc],
+    future: [],
+    doc: next,
+    key: a.key,
+    time: a.time,
+  }
 }
 const views = [
   ['perspective', '透视'],
@@ -107,7 +132,11 @@ const doors: Record<string, number[]> = {
 function door(model: string, left: boolean) {
   const [x, r, y] = doors[model]
   const truck = model === 'cybertruck'
-  return { x: left ? x : r, y: truck && !left ? 105 : y, angle: truck ? (left ? 0 : 180) : left ? 90 : -90 }
+  return {
+    x: left ? x : r,
+    y: truck && !left ? 105 : y,
+    angle: truck ? (left ? 0 : 180) : left ? 90 : -90,
+  }
 }
 function switchModel(p: Project, model: string) {
   const layers = p.layers.map((l) => {
@@ -119,7 +148,13 @@ function switchModel(p: Project, model: string) {
   return { ...p, model, layers }
 }
 function Studio({ initial, profile, warning }: { initial: Project; profile: Profile; warning: string }) {
-  const [h, dispatch] = useReducer(reduce, { past: [], doc: initial, future: [], key: '', time: 0 })
+  const [h, dispatch] = useReducer(reduce, {
+    past: [],
+    doc: initial,
+    future: [],
+    key: '',
+    time: 0,
+  })
   const doc = h.doc,
     layers = doc.layers,
     model = templates.find((t) => t.id === doc.model)!
@@ -196,7 +231,13 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
   }
   const change = (update: (p: Project) => Project, key = '') => dispatch({ update, key, time: Date.now() })
   const patch = (data: Partial<Layer>, key = '', target = layer.id) =>
-    change((p) => ({ ...p, layers: p.layers.map((l) => (l.id === target ? { ...l, ...data } : l)) }), key)
+    change(
+      (p) => ({
+        ...p,
+        layers: p.layers.map((l) => (l.id === target ? { ...l, ...data } : l)),
+      }),
+      key,
+    )
   const select = (v: string) => {
     setId(v)
     if (tool === 'brush' || tool === 'erase') setTool('move')
@@ -237,7 +278,13 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
   }
   const duplicate = () =>
     insert(
-      { ...layer, generated: undefined, locked: false, id: crypto.randomUUID(), name: layer.name + ' 副本' },
+      {
+        ...layer,
+        generated: undefined,
+        locked: false,
+        id: crypto.randomUUID(),
+        name: layer.name + ' 副本',
+      },
       layer.id,
     )
   function move(i: number) {
@@ -263,12 +310,25 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
       ? { ...placement(), stitch: true }
       : doc.model === 'cybertruck'
         ? { x: 195, y: 512, angle: 90 }
-        : { y: doc.model === 'modelx-2021' ? 190 : doc.model.includes('2025') ? 214 : 276 }
+        : {
+            y: doc.model === 'modelx-2021' ? 190 : doc.model.includes('2025') ? 214 : 276,
+          }
     const l =
       k === 'text'
-        ? newLayer(k, '文字', { ...loc, width: 230, height: 52, color: '#ffffff', italic: true })
+        ? newLayer(k, '文字', {
+            ...loc,
+            width: 230,
+            height: 52,
+            color: '#ffffff',
+            italic: true,
+          })
         : k === 'shape'
-          ? newLayer(k, '形状', { shape: 'slash', width: 190, height: 58, ...loc })
+          ? newLayer(k, '形状', {
+              shape: 'slash',
+              width: 190,
+              height: 58,
+              ...loc,
+            })
           : k === 'ink'
             ? newLayer(k, '手绘图层')
             : newLayer(k, '纯色填充', { color: '#0077ff' })
@@ -324,7 +384,16 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
         .slice(layers.indexOf(current) + 1)
         .some((l) => l.visible && !l.generated && l.kind === 'image' && l.width >= 1024)
     ) {
-      patch({ paint: i, name: paints[i], visible: true, stitch: current.stitch ?? true }, '', current.id)
+      patch(
+        {
+          paint: i,
+          name: paints[i],
+          visible: true,
+          stitch: current.stitch ?? true,
+        },
+        '',
+        current.id,
+      )
       select(current.id)
     } else insert(newLayer('paint', paints[i], { paint: i, stitch: true }))
   }
@@ -457,7 +526,10 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
           subject.x = zone === 'left' ? 182 : 842
           subject.y = 446 + (ratio >= 1.7 ? subject.width * 0.24 : 0)
         }
-        insert({ ...subject, generated: { role: 'subject', area: zone, model: model.id } })
+        insert({
+          ...subject,
+          generated: { role: 'subject', area: zone, model: model.id },
+        })
         done++
       }
       if (content !== 'subject') {
@@ -473,7 +545,10 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
         const art = await artworkFrom(url)
         signal.throwIfAborted()
         const layer = decorationLayer(map, area, art, truck, itasha)
-        insert({ ...layer, generated: { role: 'decor', area, model: model.id } })
+        insert({
+          ...layer,
+          generated: { role: 'decor', area, model: model.id },
+        })
         done++
       }
       toast('已添加 ' + done + ' 个透明图层')
@@ -563,7 +638,11 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
       onDrop={(e) => {
         if (e.dataTransfer.files.length) {
           e.preventDefault()
-          importFile(e.dataTransfer.files[0], { clientX: e.clientX, clientY: e.clientY })
+          if (modal) return
+          importFile(e.dataTransfer.files[0], {
+            clientX: e.clientX,
+            clientY: e.clientY,
+          })
         }
       }}
     >
@@ -726,6 +805,10 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
                   ))}
                 </select>
               </div>
+              <button className="sub wide" disabled={busy || splitting} onClick={() => open('transfer')}>
+                <Sparkles />
+                AI 换车型
+              </button>
             </section>
             <section className="ai">
               <div className="heading">
@@ -922,7 +1005,7 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
           </aside>
         )}
         <div className={'stage ' + (three ? 'studio' : 'flat')}>
-          {frame && three && (
+          {frame?.model === model.id && three && (
             <Suspense fallback={null}>
               <Vehicle
                 picker={picker}
@@ -936,7 +1019,7 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
               />
             </Suspense>
           )}
-          {frame && !three && (
+          {frame?.model === model.id && !three && (
             <Board
               frame={frame}
               doc={doc}
@@ -1031,9 +1114,7 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
             </span>
             <span>
               {three
-                ? model.id.startsWith('model3-2024') || model.id === 'cybertruck'
-                  ? '3D 效果参考'
-                  : '近似车身预览'
+                ? model.name + ' ' + model.variant + ' · 3D 参考'
                 : model.id === 'cybertruck'
                   ? '导出比例 4:3'
                   : '1024 × 1024 px'}
@@ -1048,7 +1129,10 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
                 change((p) =>
                   p.model !== model.id || !p.layers.includes(layer)
                     ? p
-                    : { ...p, layers: p.layers.map((l) => (l === layer ? { ...l, ...update } : l)) },
+                    : {
+                        ...p,
+                        layers: p.layers.map((l) => (l === layer ? { ...l, ...update } : l)),
+                      },
                 )
               } catch (e) {
                 toast(message(e))
@@ -1079,13 +1163,31 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
           </button>
         </div>
       )}
-      {modal === 'settings' && (
-        <Settings
+      {(modal === 'transfer' || modal === 'transfer-settings') && (
+        <TransferDialog
+          doc={doc}
           config={cfg}
           close={() => open('')}
+          settings={() => open('transfer-settings')}
+          apply={(next) => {
+            change(() => next)
+            select(next.layers.at(-1)!.id)
+            mode(false)
+            setEditing(false)
+            setTool('move')
+            showRight(true)
+            open('')
+            toast('已按目标车型拆分为 ' + next.layers.filter((l) => l.visible).length + ' 个部件，可撤销')
+          }}
+        />
+      )}
+      {(modal === 'settings' || modal === 'transfer-settings') && (
+        <Settings
+          config={cfg}
+          close={() => open(modal === 'transfer-settings' ? 'transfer' : '')}
           done={(v) => {
             config(v)
-            open('')
+            open(modal === 'transfer-settings' ? 'transfer' : '')
             toast('API 设置已保存')
           }}
         />
@@ -1217,8 +1319,8 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
             重做。程序自动保存最近一份本地草稿。切换模板后请检查各部件位置。
           </p>
           <p>
-            3D 使用 Model 3 和 Cybertruck
-            参考模型，其他车型共用近似车身。贴图接缝与实车可能不同，请以车机显示为准。
+            3D
+            预览、车身编辑和自动拼接使用当前年款与版本的参考网格。模型和贴图坐标由第三方及本项目制作，接缝以车机显示为准。
           </p>
           <h3>传到车机</h3>
           <p>
@@ -1226,8 +1328,8 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
             文件夹。在车机玩具箱的喷漆车间中选择涂装。
           </p>
           <p>
-            独立工具，与 Tesla 无隶属关系。模板来源 teslamotors/custom-wraps。模型来自
-            RBLXSupercars、brandonleong28 和 Nieve5677，使用 CC BY 4.0 许可。来源和改动见 docs/vehicle。
+            独立工具，与 Tesla 无隶属关系。模板来源 teslamotors/custom-wraps。3D 参考模型使用 CC BY 4.0 和 MIT
+            许可。作者、来源及改动见 docs/vehicle。
           </p>
         </Modal>
       )}

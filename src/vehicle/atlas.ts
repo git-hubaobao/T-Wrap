@@ -1,10 +1,8 @@
 import * as T from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { loadMask } from '../templates'
 import { release } from './studio'
 import { surfacePoint } from './surfacePoint'
-import { pickup, sedan } from './surfaces'
+import { loadVehicle } from './load'
 
 export type Atlas = { x: Float32Array; y: Float32Array }
 const size = 1024
@@ -163,18 +161,16 @@ async function build(model: string): Promise<Atlas> {
   // parts imports the editor, which can read the atlas during hit testing.
   const [mask, { regions }] = await Promise.all([loadMask(model), import('../parts')])
   const truck = model === 'cybertruck'
-  const url = import.meta.env.BASE_URL + 'vehicle/' + (truck ? 'truck' : 'model') + '.glb'
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
   const paint = new T.MeshBasicMaterial()
   const atlas = { x: new Float32Array(count), y: new Float32Array(count) }
   const priority = new Float32Array(count)
   let car: T.Group | undefined
   try {
-    car = truck ? pickup(scene, paint) : sedan(scene, paint, model)
+    car = await loadVehicle(model, paint)
     rasterize(model, car, paint, atlas, priority)
   } finally {
-    release(car ?? scene)
-    if (!car) paint.dispose()
+    if (car) release(car)
+    else paint.dispose()
   }
   extend(atlas, priority, regions(mask).labels, truck)
   return atlas

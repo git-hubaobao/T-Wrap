@@ -607,7 +607,8 @@ textarea::placeholder {
   flex: 1;
   isolation: isolate;
   min-width: 0;
-  overflow: hidden;
+  /* Focus must not scroll the oversized studio grid under a pointer. */
+  overflow: clip;
   position: relative;
   container-type: size;
 }
