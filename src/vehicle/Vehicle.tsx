@@ -189,11 +189,6 @@ export default function Vehicle({ model, texture, revision, view, reset, spin, e
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <div ref={host} style={{ width: '100%', height: '100%' }} />
-      {!message && window.tWrapVehicles?.includes(model) && (
-        <span style={{ position: 'absolute', left: 14, bottom: 12, color: '#abb6c3', fontSize: 12, pointerEvents: 'none' }}>
-          本地车型网格
-        </span>
-      )}
       {message && (
         <span
           role="status"

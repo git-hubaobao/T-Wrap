@@ -1231,3 +1231,10 @@ footer {
     animation: none !important;
   }
 }
+
+/* Keep both ends of the status row clear on compact three-panel layouts. */
+@container (max-width: 730px) {
+  .studio .hint {
+    display: none;
+  }
+}

@@ -1114,7 +1114,7 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
             </span>
             <span>
               {three
-                ? model.name + ' ' + model.variant + ' · 3D 参考'
+                ? model.name + ' ' + model.variant + (window.tWrapVehicles?.includes(model.id) ? ' · 本地车型网格' : ' · 3D 参考')
                 : model.id === 'cybertruck'
                   ? '导出比例 4:3'
                   : '1024 × 1024 px'}

@@ -217,6 +217,7 @@ try {
     assert.equal(await canvas.getAttribute('data-vehicle'), id)
     if (pack) assert.equal(await canvas.getAttribute('data-source'), process.argv.includes('--local') ? 'local' : 'bundled')
     if (pack && process.argv.includes('--local')) {
+      assert.match(await page.locator('.stage .status').innerText(), /本地车型网格/)
       const loaded = [...modelsRead].some(url => url.endsWith('/resources/vehicles/' + id + '.glb'))
       assert.ok(loaded, id + ' local asset was not read: ' + [...modelsRead].join(', '))
     }

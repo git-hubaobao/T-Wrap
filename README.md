@@ -8,7 +8,7 @@
 
 **Windows x64**　·　**12 套车型模板**　·　**本地编辑**　·　**MIT 源码**
 
-[下载 Windows 版](https://github.com/git-hubaobao/T-Wrap/releases/download/v1.5.1/T-Wrap-1.5.1-Windows-x64.zip)　 /　[快速上手](#快速上手)　 /　[车身编辑](#直接在车身上编辑)　 /　[开发说明](docs/DEVELOPMENT.md)　 /　[更新记录](CHANGELOG.md)
+[下载 Windows 版](https://github.com/git-hubaobao/T-Wrap/releases/download/v1.5.2/T-Wrap-1.5.2-Windows-x64.zip)　 /　[快速上手](#快速上手)　 /　[车身编辑](#直接在车身上编辑)　 /　[开发说明](docs/DEVELOPMENT.md)　 /　[更新记录](CHANGELOG.md)
 
 ![《酒馆女神》在 T-Wrap 中的 3D 车身预览](docs/gallery/studio.png)
 
@@ -36,7 +36,7 @@
 
 3. 双击 **T-Wrap.exe**。初始化后可以离线设计。程序未签名，3D 预览需要 WebGL 2。使用 AI 功能时才需要配置服务，详见[图像接口](docs/ai.md)。
 
-桌面版按模板 ID 选择车身。加载本机兼容模型后，预览左下角显示「本地车型网格」。更换网格会影响已开启自动拼接的图层，建议保留旧工程副本。详见[车型与导出](docs/templates.md)。
+桌面版按模板 ID 选择车身。加载本机兼容模型后，预览右下角显示「本地车型网格」。更换网格会影响已开启自动拼接的图层，建议保留旧工程副本。详见[车型与导出](docs/templates.md)。
 
 ## 制作第一张涂装
 
