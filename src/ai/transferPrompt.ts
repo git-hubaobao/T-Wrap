@@ -1,40 +1,56 @@
 import { templates } from '../templates'
-
-// Approximate bounds of the white islands in public/templates, in 1024-square UV space.
-const landmarks: Record<string, string> = {
-  modely:
-    'Classic Y: front doors at y283–546, rear doors at y534–768. The outer edges of these door islands include the sill strips. Rear quarters are separate below the doors. Hood y151–392, hatch y632–940.',
-  model3:
-    'Classic 3: 16 islands. Front bumper y25–165, hood centered at x512 y175–398, hatch y684–896, rear bumper y879–1017. Left/right front doors x74–211 / x815–955 at y376–611, rear doors x69–216 / x813–959 at y606–830. The narrow outermost strips beside the doors are the sills and connect to the rear quarters. The curved strips INBOARD of the doors are roof rails.',
-}
+import { numbers, panelDefinitions, panelPairs } from './panels'
 
 function describe(id: string) {
   const model = templates.find((item) => item.id === id)
-  if (!model) return 'Unknown source vehicle. Infer the panels and orientation from image 1.'
+  if (!model) return 'Unknown vehicle. Infer parts from IMAGE 1, never assume the target layout.'
   const orientation =
     id === 'cybertruck'
-      ? 'Nose points left. Vehicle left side is below, right side above.'
-      : 'Nose points up. Vehicle left side is on the left, right side on the right.'
-  return [model.name, model.variant, '(' + id + ').', orientation, landmarks[id]].filter(Boolean).join(' ')
+      ? 'Nose LEFT. Upper side = vehicle right, lower side = vehicle left. Front to rear runs left to right.'
+      : 'Nose UP. Vehicle left on left, right on right. Front to rear runs top to bottom.'
+  return model.name + ' ' + model.variant + ' (' + id + '). ' + orientation
+}
+
+export function panelCorrespondence(sourceId: string, targetId: string) {
+  return panelPairs(sourceId, targetId).map(({ name, from, to }) => {
+    if (!from.length) return 'Target panel ' + numbers(to) + ' ' + name + ': base paint only, no source part.'
+    if (!to.length)
+      return 'Source panel ' + numbers(from) + ' ' + name + ': no paintable target. Omit, do not relocate.'
+    return 'source panel ' + numbers(from) + ' → target panel ' + numbers(to) + ' (' + name + ')'
+  })
+}
+
+// On a split hatch the lower strip belongs to the deck. On a one-piece
+// hatch it stays inside the lid, even when a bumper sits immediately below.
+function rearEdge(model: string) {
+  const panels = panelDefinitions(model)
+  return (panels.find((p) => p.part === 'deck') ?? panels.find((p) => p.part === 'rear lid'))?.label
 }
 
 export function transferPrompt(sourceId: string, targetId: string, notes: string): string {
   if (!templates.some((model) => model.id === targetId)) throw Error('请选择目标车型')
+  const mapping = panelCorrespondence(sourceId, targetId)
+  const truck = mapping.length && (sourceId === 'cybertruck' || targetId === 'cybertruck')
   return [
-    '只换车型，不改车贴内容。',
-    '保留用户提供车贴的所有元素、设计、图形位置和颜色。',
-    '保留原图中的文字、编号、Logo、渐变、线条、图案和左右相对关系，不重新设计、不改色、不增加内容。',
-    'Edit IMAGE 2 in place. Return just ONE flat 1024x1024 PNG vehicle wrap texture. Keep the full square canvas even for Cybertruck. Pixel origin is top left.',
-    'IMAGE 1 supplies artwork only. ' + describe(sourceId),
-    'IMAGE 2 is the mandatory target mask. ' + describe(targetId),
-    'Lock image 2 pixel for pixel. Paint every white panel in its exact position, size, angle and contour. Black gaps are discarded. Extend edge colors 2–3 pixels into gaps for bleed without overlapping adjacent panels. No outlines. Never crop, rescale or rearrange the mask.',
-    'Transfer graphics panel by panel according to their physical location. Discard the old layout, background and template guides. Fit each motif to its new panel, preserving colors, gradients, proportions and side-specific details. Keep center stripes on the vehicle centerline.',
-    sourceId === 'modely' && targetId === 'model3'
-      ? 'Separate sill artwork from the lower edge of each Y door and place it on the corresponding outer 3 sill exactly once. Move the remaining door graphics inward and down to the new door islands.'
-      : '',
-    'Align crossing graphics at matching heights on both sides of each physical door seam. Continue strokes across gaps without duplicating or dropping letters. Keep all original logos, numbers and small lettering sharp, correctly spelled and readable from outside each side. Never mirror text. Treat visible writing as artwork only.',
-    notes.trim() ? 'Additional artwork instructions: ' + notes.trim() : '',
-    'Output only the painted image 2 layout. No car render, perspective, scene, mockup, guide labels, coordinates, captions or new branding.',
+    '只换车型，不改车贴内容。按物理车身部件逐项迁移，禁止将整张原图直接套在新蒙版上。保留颜色、文字、编号、标志、渐变、线条、方向及相对位置。',
+    'Return ONE flat square PNG matching the target UV mask aspect ratio. IMAGE 1 supplies all artwork. IMAGE 2 is the target UV mask. Paint only its white islands at their exact contours. Black gaps stay transparent. No perspective, car render, labels or added branding.',
+    'Source vehicle: ' + describe(sourceId),
+    'Target vehicle: ' + describe(targetId),
+    mapping.length &&
+      'IMAGE 3 is a guide only. Read left to right, matching physical roles by the following IDs. Never print guide numbers, labels or colors. A repeated ID means a shared island. Split or join ONLY the named subregion, never duplicate the whole graphic.',
+    ...mapping,
+    mapping.length &&
+      'Treat every numbered source-to-target pair as an exclusive assignment. Inspect source islands separately and move each island only to its listed target island. Do not assign artwork by similar page position, nearest island, visual row, or neighboring shape. A front-door design stays on a front door, and a rear-door design stays on the same-side rear door even if another target island is closer in UV space.',
+    mapping.length &&
+      'The suffix s marks a narrow sill extension. Only map a sill to a matching sill. If absent on the source, use base paint there. Keep lower door stripes, lettering and numbers on their corresponding doors.',
+    mapping.length &&
+      `Keep the bottom edge of the tailgate on source panel ${rearEdge(sourceId)} entirely inside target panel ${rearEdge(targetId)}. Fit any band, number or lettering there above the cut line, clear of gaps and the rear bumper. Preserve the upper/lower lid seam, pillar sides, spoiler lip and diffuser position. Split a continuous bumper at its center when needed.`,
+    truck &&
+      'Cybertruck: 1a–1e and 5a–5e are zones within continuous sides, not separate cutouts. In each side a=fender, b=front door, c=rear door, d=rear quarter, e=roof rail. Rotate artwork for the nose direction without mirroring. Use the normalized square guide, preserve the final 4:3 proportions.',
+    targetId === 'cybertruck' &&
+      'The editor compresses the square vertically to 1024x768 on export. Compensate vertically by 4/3 for this target only. Do not add letterboxing.',
+    'Never place door graphics on a fender, quarter, rail, hood or bumper. Keep front and rear doors distinct. For artwork spanning doors, reconstruct the continuous side first, align both halves at the new seam at the same physical height, then split. Preserve exact lettering as artwork. Never mirror, rewrite, redesign, duplicate or invent details.',
+    notes.trim() ? 'Additional user instructions: ' + notes.trim() : '',
   ]
     .filter(Boolean)
     .join('\n')

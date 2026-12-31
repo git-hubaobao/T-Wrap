@@ -82,8 +82,18 @@ const server = createServer(async (req, res) => {
     assert.ok(form.get('prompt').includes('(' + job.id + ')'))
     assert.ok(form.get('prompt').includes('(' + job.source + ')'))
     const files = form.getAll('image[]')
-    assert.deepEqual(files.map((f) => f.name), ['source.png', 'target.png'])
-    assert.equal([...form.values()].filter((v) => typeof v !== 'string').length, 2)
+    const names = ['source.png', 'target.png', 'map.png']
+    assert.match(form.get('prompt'), /IMAGE 3/)
+    assert.match(form.get('prompt'), /left front door/)
+    assert.match(form.get('prompt'), /right rear door/)
+    assert.deepEqual(files.map((f) => f.name), names)
+    assert.equal([...form.values()].filter((v) => typeof v !== 'string').length, names.length)
+    if (job.source === 'modely' && job.id === 'model3') {
+      // Physical sides and UV islands independently checked against the two classic meshes.
+      const pairs = [...form.get('prompt').matchAll(/source panel (\d+) → target panel (\d+) /g)]
+      assert.deepEqual(pairs.map((m) => +m[1]), Array.from({ length: 16 }, (_, i) => i + 1))
+      assert.deepEqual(pairs.map((m) => +m[2]), [1, 2, 3, 4, 5, 6, 8, 7, 11, 12, 14, 13, 15, 10, 9, 16])
+    }
     for (const [index, file] of files.entries()) {
       assert.ok(Buffer.from(await file.arrayBuffer()).equals(job.images[index]), 'Wrong reference image')
     }
@@ -173,7 +183,7 @@ try {
     }
     const target = dialog.getByLabel('目标车型')
     if ((await target.inputValue()) !== id) await target.selectOption(id)
-    const images = await Promise.all(['原车贴展开图', '目标车型蒙版'].map(imageData))
+    const images = await Promise.all(['原车贴展开图', '目标车型蒙版', '源车型与目标车型板件对应图'].map(imageData))
     const guide = await sharp(images[1]).extractChannel('red').raw().toBuffer()
     assert.ok(guide.equals(mask), id + ' incorrect target guide')
     assert.ok((await alpha(images[0])).equals(await alpha(template(source))), 'Wrong source template')
@@ -233,7 +243,7 @@ try {
     await page.locator('.stack .layer > span').first().waitFor()
     assert.deepEqual(await snapshot(), original)
     assert.equal(requests, i + 4)
-    results.push({ id, source, current, visible: applied.visible, painted, attempts })
+    results.push({ id, source, current, references: images.length, visible: applied.visible, painted, attempts })
     console.log(results.at(-1))
   }
   if (failure) throw failure

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ImagePlus, LoaderCircle, Sparkles } from 'lucide-react'
 import { Modal, type Profile } from './Settings'
-import { transferGuide, convertWrap, currentWrap } from './ai/transfer'
+import { transferGuide, transferPanelMap, inferSourceVehicle, convertWrap, currentWrap } from './ai/transfer'
 import { prepareReference, type Reference } from './ai/wrap'
 import type { Project } from './studio'
 import { templates } from './templates'
@@ -32,6 +32,8 @@ export default function TransferDialog({ doc, config, apply, close, settings }: 
   const [target, setTarget] = useState('model3')
   const [guide, setGuide] = useState('')
   const [guideError, setGuideError] = useState('')
+  const [map, setMap] = useState<{ source: string; target: string; image: string }>()
+  const panelMap = map?.source === sourceId && map.target === target ? map.image : undefined
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -49,6 +51,17 @@ export default function TransferDialog({ doc, config, apply, close, settings }: 
       active = false
     }
   }, [target])
+
+  useEffect(() => {
+    let active = true
+    transferPanelMap(sourceId, target).then(
+      (image) => active && setMap({ source: sourceId, target, image }),
+      (error) => active && setMessage(error.message),
+    )
+    return () => {
+      active = false
+    }
+  }, [sourceId, target])
 
   function stop() {
     reading.current++
@@ -72,7 +85,11 @@ export default function TransferDialog({ doc, config, apply, close, settings }: 
     setSourceId(file ? '' : doc.model)
     try {
       const image = file ? await prepareReference(file) : { name: doc.name, src: await currentWrap(doc) }
-      if (token === reading.current) setSource(image)
+      if (token !== reading.current) return
+      const detected = file ? await inferSourceVehicle(image.src) : doc.model
+      if (token !== reading.current) return
+      setSource(image)
+      setSourceId(detected)
     } catch (e) {
       if (token === reading.current) setMessage((e as Error).message)
     } finally {
@@ -81,13 +98,16 @@ export default function TransferDialog({ doc, config, apply, close, settings }: 
   }
 
   async function convert() {
-    if (!source || !guide || !configured || request.current) return
+    if (!source || !guide || panelMap === undefined || !configured || request.current) return
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
     resetPreview()
     try {
-      const next = await convertWrap(config, source.src, sourceId, target, notes, controller.signal)
+      const next = await convertWrap(config, source.src, sourceId, target, notes, controller.signal, {
+        guide,
+        panelMap,
+      })
       if (!controller.signal.aborted) setResult(next)
     } catch (e) {
       if (!controller.signal.aborted) setMessage((e as Error).message)
@@ -188,23 +208,33 @@ export default function TransferDialog({ doc, config, apply, close, settings }: 
               <small>{result ? '转换预览 · 已按目标模板裁切' : '目标模板 · 白色区域为车漆'}</small>
             </div>
           </div>
+          <label className="transfer-source">
+            原车型
+            <select
+              aria-label="原车型"
+              disabled={current || loading}
+              value={sourceId}
+              onChange={(e) => {
+                resetPreview()
+                setSourceId(e.target.value)
+              }}
+            >
+              <option value="">不指定（仅发送原图和蒙版）</option>
+              {vehicles}
+            </select>
+          </label>
+          {source && !sourceId && <p role="status">请选择原车型以启用板件对应图。无法确定时可以留空。</p>}
+          {panelMap && (
+            <details className="transfer-panel-map">
+              <summary>查看源车与目标车的板件对应图</summary>
+              <img src={panelMap} alt="源车型与目标车型板件对应图" />
+              <small>
+                左图为原车，右图为目标车。按编号查表，字母表示子区域，横线表示没有对应的可贴区域。
+              </small>
+            </details>
+          )}
           <details>
-            <summary>原车型与补充要求（选填）</summary>
-            <label>
-              原车型
-              <select
-                aria-label="原车型"
-                disabled={current}
-                value={sourceId}
-                onChange={(e) => {
-                  resetPreview()
-                  setSourceId(e.target.value)
-                }}
-              >
-                <option value="">不指定</option>
-                {vehicles}
-              </select>
-            </label>
+            <summary>补充要求（选填）</summary>
             <label>
               补充要求
               <textarea
@@ -228,9 +258,21 @@ export default function TransferDialog({ doc, config, apply, close, settings }: 
                 API 设置
               </button>
             </div>
-            <p>将向服务商发送原车贴和目标模板两张图。共 1 次双图编辑请求，可能计费，不自动重试。</p>
-            {!configured && <p role="status">请先在 API 设置中填写密钥并选择支持双图编辑的模型。</p>}
+            <p>
+              {panelMap === undefined
+                ? '正在核对板件对应关系。'
+                : panelMap
+                  ? '将发送原车贴、目标模板和板件对应图，共 3 张图。'
+                  : '将发送原车贴和目标模板，共 2 张图。'}
+              发送 1 次编辑请求，可能计费，不自动重试。
+            </p>
+            {!configured && <p role="status">请先在 API 设置中填写密钥并选择支持多图编辑的模型。</p>}
           </>
+        )}
+        {result?.suspect && (
+          <p role="alert">
+            部分图案仍在原图坐标，可能落错板件。请核对两侧前翼子板、前后门和门缝，再决定是否应用。
+          </p>
         )}
         {message && <p role="alert">{message}</p>}
         <footer>
@@ -266,7 +308,11 @@ export default function TransferDialog({ doc, config, apply, close, settings }: 
               <button className="sub" onClick={dismiss}>
                 取消
               </button>
-              <button className="primary" disabled={!source || !guide || !configured} onClick={convert}>
+              <button
+                className="primary"
+                disabled={!source || !guide || panelMap === undefined || !configured}
+                onClick={convert}
+              >
                 <Sparkles />
                 开始转换
               </button>

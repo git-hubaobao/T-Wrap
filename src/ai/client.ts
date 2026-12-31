@@ -155,7 +155,7 @@ function json(reply: Reply, key: string, transfer = false) {
       throw new Error(
         '接口错误 ' +
           reply.status +
-          ' · 请确认接口和模型支持通过 image[] 同时提交原图和目标模板。未自动重试。',
+          ' · 请确认接口和模型支持通过 image[] 同时提交车贴、目标蒙版和板件对应参考图。未自动重试。',
       )
     const detail =
       !transfer &&
@@ -227,14 +227,15 @@ function decodeImage(value: string) {
   throw new Error('图片数据无效或过大，请使用 PNG、JPEG 或 WebP。')
 }
 
-type Reference = string | [source: string, guide: string]
+type Reference = string | [source: string, guide: string, panelMap?: string]
 
 function editBody(fields: Record<string, string | number>, reference: Reference) {
   const form = new FormData()
   for (const [name, value] of Object.entries(fields)) form.set(name, String(value))
-  const append = (value: string, name: 'wrap' | 'source' | 'target') => {
+  const append = (value: string, name: 'wrap' | 'source' | 'target' | 'map') => {
     const { data, ext } = decodeImage(value)
-    if (name === 'target' && ext !== 'png') throw new Error('目标模板必须为 PNG 图片。')
+    if ((name === 'target' || name === 'map') && ext !== 'png')
+      throw new Error('目标模板和板件对应图必须为 PNG 图片。')
     const bytes = new Uint8Array(data.length)
     for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i)
     const file = new Blob([bytes], { type: 'image/' + ext })
@@ -244,6 +245,7 @@ function editBody(fields: Record<string, string | number>, reference: Reference)
   else {
     append(reference[0], 'source')
     append(reference[1], 'target')
+    if (reference[2]) append(reference[2], 'map')
   }
   return form
 }
@@ -285,8 +287,9 @@ export function generateTransfer(
   source: string,
   guide: string,
   signal?: AbortSignal,
+  panelMap?: string,
 ): Promise<string> {
-  return requestImage(config, prompt, [source, guide], signal)
+  return requestImage(config, prompt, [source, guide, panelMap], signal)
 }
 
 function requestImage(

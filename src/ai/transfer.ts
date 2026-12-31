@@ -1,8 +1,11 @@
 import { generateTransfer, type AiConfig } from './client'
+import { suspectUnmovedDoors } from './transferCheck'
 import { transferPrompt } from './transferPrompt'
 import { loadMask, templates } from '../templates'
 import { canvas, decode, imageLayer, render, validate, type Project } from '../studio'
 import { regions, splitParts } from '../parts'
+
+export { transferPanelMap } from './panels/map'
 
 export async function transferGuide(target: string) {
   const ctx = canvas().getContext('2d')!
@@ -21,7 +24,7 @@ export async function currentWrap(doc: Project) {
 }
 
 // Use silhouettes only when one template clearly wins. Never classify artwork by hue.
-async function inferSource(source: string) {
+export async function inferSourceVehicle(source: string) {
   const ctx = canvas(192).getContext('2d', { willReadFrequently: true })!
   ctx.drawImage(await decode(source), 0, 0, 192, 192)
   const pixels = ctx.getImageData(0, 0, 192, 192).data
@@ -36,8 +39,12 @@ async function inferSource(source: string) {
   }
   const scores = []
   for (const { id } of templates) {
+    // An interrupted template setup must not discard a valid upload or
+    // classify it against an incomplete set. Manual selection still works.
+    const maskImage = await loadMask(id).catch(() => null)
+    if (!maskImage) return ''
     ctx.clearRect(0, 0, 192, 192)
-    ctx.drawImage(await loadMask(id), 0, 0, 192, 192)
+    ctx.drawImage(maskImage, 0, 0, 192, 192)
     const mask = ctx.getImageData(0, 0, 192, 192).data
     let intersection = 0,
       union = 0
@@ -125,11 +132,16 @@ export async function convertWrap(
   targetId: string,
   notes: string,
   signal: AbortSignal,
+  references: { guide: string; panelMap: string },
 ) {
-  const guide = await transferGuide(targetId)
-  const prompt = transferPrompt(sourceId || (await inferSource(source)), targetId, notes)
+  // Submit the previewed references. An explicit blank source must stay blank.
+  const { guide, panelMap } = references
+  const prompt = transferPrompt(sourceId, targetId, notes)
   signal.throwIfAborted()
-  const result = await generateTransfer(config, prompt, source, guide, signal)
+  const result = await generateTransfer(config, prompt, source, guide, signal, panelMap || undefined)
   signal.throwIfAborted()
-  return prepareTransfer(targetId, result, signal)
+  const prepared = await prepareTransfer(targetId, result, signal)
+  const suspect = await suspectUnmovedDoors(sourceId, targetId, source, prepared.preview)
+  signal.throwIfAborted()
+  return { ...prepared, suspect }
 }

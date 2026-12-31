@@ -170,9 +170,10 @@ for (const desktop of [false, true]) {
     await t.test('transfer sends the artwork and target guide as ordered image[] files', async () => {
       const jpeg = await require('sharp')(Buffer.from(png, 'base64')).jpeg().toBuffer()
       const source = 'data:image/jpeg;base64,' + jpeg.toString('base64')
+      const panelMap = src
       const before = calls.length
       const config = { ...cfg('/v1/images/edits'), transparency: 'native' }
-      assert.equal(await generateTransfer(config, ' 转换车贴 ', source, src), src)
+      assert.equal(await generateTransfer(config, ' 转换车贴 ', source, src, undefined, panelMap), src)
       assert.equal(calls.length - before, 2)
       const post = calls[before]
       assert.equal(post.method, 'POST')
@@ -181,16 +182,18 @@ for (const desktop of [false, true]) {
       const form = await new Response(post.data, {
         headers: post.headers,
       }).formData()
-      assert.deepEqual([...form.keys()], ['model', 'prompt', 'size', 'n', 'image[]', 'image[]'])
+      assert.deepEqual([...form.keys()], ['model', 'prompt', 'size', 'n', 'image[]', 'image[]', 'image[]'])
       assert.equal(form.get('model'), models[0])
       assert.equal(form.get('prompt'), '转换车贴')
       assert.equal(form.get('size'), '1024x1024')
       assert.equal(form.get('n'), '1')
-      const [art, target] = form.getAll('image[]')
+      const [art, target, map] = form.getAll('image[]')
       assert.deepEqual([art.name, art.type], ['source.jpeg', 'image/jpeg'])
       assert.deepEqual([target.name, target.type], ['target.png', 'image/png'])
+      assert.deepEqual([map.name, map.type], ['map.png', 'image/png'])
       assert.deepEqual(Buffer.from(await art.arrayBuffer()), jpeg)
       assert.equal(Buffer.from(await target.arrayBuffer()).toString('base64'), png)
+      assert.equal(Buffer.from(await map.arrayBuffer()).toString('base64'), png)
       assert.equal(calls.at(-1).path, '/preview.png')
       assert.equal(calls.at(-1).auth, undefined)
       await assert.rejects(generateTransfer(config, 'a', src, source), /PNG/)

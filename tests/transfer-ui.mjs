@@ -72,6 +72,21 @@ try {
   const dialog = page.getByRole('dialog', { name: 'AI 换车型' })
   const start = button('开始转换')
   assert.equal(await start.isDisabled(), true)
+  // Incomplete public setup: a missing unrelated mask must not lose the upload.
+  const missing = '**/templates/cybertruck.png'
+  await page.route(missing, (route) => route.abort())
+  await dialog.locator('input[aria-label="选择原车贴"]').setInputFiles({
+    name: 'partial-setup.png',
+    mimeType: 'image/png',
+    buffer: source,
+  })
+  await dialog.getByAltText('原车贴展开图').waitFor()
+  const originalVehicle = dialog.getByLabel('原车型', { exact: true })
+  assert.equal(await originalVehicle.inputValue(), '')
+  await originalVehicle.selectOption('modely')
+  await dialog.getByText(/共 3 张图/).waitFor()
+  assert.equal(await start.isDisabled(), false)
+  await page.unroute(missing)
   await dialog.locator('input[aria-label="选择原车贴"]').setInputFiles({
     name: 'fixture.png',
     mimeType: 'image/png',
@@ -85,8 +100,14 @@ try {
   await target.selectOption('model3')
   await dialog.getByAltText('目标车型蒙版').waitFor()
   await dialog.getByAltText('原车贴展开图').waitFor()
+  assert.equal(await originalVehicle.inputValue(), 'modely')
+  await originalVehicle.selectOption('')
+  await dialog.getByText(/共 2 张图/).waitFor()
+  assert.equal(await dialog.getByAltText('源车型与目标车型板件对应图').count(), 0)
+  await originalVehicle.selectOption('modely')
+  await dialog.getByText(/共 3 张图/).waitFor()
   const expected = await Promise.all(
-    ['原车贴展开图', '目标车型蒙版'].map(async (alt) => {
+    ['原车贴展开图', '目标车型蒙版', '源车型与目标车型板件对应图'].map(async (alt) => {
       const url = await dialog.getByAltText(alt).getAttribute('src')
       return Buffer.from(url.split(',')[1], 'base64')
     }),
@@ -110,7 +131,7 @@ try {
     const files = form.getAll('image[]')
     assert.deepEqual(
       files.map((f) => f.name),
-      ['source.png', 'target.png'],
+      ['source.png', 'target.png', 'map.png'],
     )
     for (const [i, file] of files.entries())
       assert.ok(Buffer.from(await file.arrayBuffer()).equals(expected[i]))
@@ -118,6 +139,10 @@ try {
     assert.equal(form.get('size'), '1024x1024')
     assert.match(form.get('prompt'), /\bmodely\b/)
     assert.match(form.get('prompt'), /\bmodel3\b/)
+    assert.match(form.get('prompt'), /source panel 7 → target panel 8/)
+    assert.match(form.get('prompt'), /source panel 8 → target panel 7/)
+    assert.match(form.get('prompt'), /source panel 11 → target panel 14/)
+    assert.match(form.get('prompt'), /Never place door graphics on a fender/)
   }
   await button('确认应用').click()
   await dialog.waitFor({ state: 'detached' })
@@ -132,8 +157,33 @@ try {
   )
   assert.deepEqual(await state(), original)
   assert.equal(calls.length, 2)
+  // Clearing an inferred model is intentional. The request must not silently
+  // infer it again and attach a guide the user did not preview.
+  await button('AI 换车型').click()
+  await dialog.locator('input[aria-label="选择原车贴"]').setInputFiles({
+    name: 'fixture.png',
+    mimeType: 'image/png',
+    buffer: source,
+  })
+  await dialog.getByText(/共 3 张图/).waitFor()
+  await originalVehicle.selectOption('')
+  await dialog.getByText(/共 2 张图/).waitFor()
+  await start.click()
+  await dialog.getByAltText('转换预览').waitFor()
+  assert.equal(calls.length, 3)
+  const form = await new Response(calls[2].postDataBuffer(), { headers: calls[2].headers() }).formData()
+  assert.deepEqual(
+    form.getAll('image[]').map((f) => f.name),
+    ['source.png', 'target.png'],
+  )
+  assert.doesNotMatch(form.get('prompt'), /IMAGE 3|source panel|\(modely\)/)
+  await button('返回调整').click()
+  await button('取消').click()
+  assert.deepEqual(await state(), original)
   assert.deepEqual(errors, [])
-  console.log('Mock transfer passed: two ordered references, failure, preview, 16 classic panels, undo')
+  console.log(
+    'Mock transfer passed: source override, three ordered references, failure, preview, 16 classic panels, undo',
+  )
 } finally {
   await browser?.close()
   await server.close()

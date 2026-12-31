@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    T-Wrap · 车型板件对照
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0b0f14;
+      color: #edf3f8;
+      font:
+        15px/1.6 'Microsoft YaHei',
+        sans-serif;
+      margin: 0;
+      color-scheme: dark;
+    }
+    main {
+      max-width: 1440px;
+      margin: auto;
+      padding: 24px 3vw;
+    }
+    header,
+    nav,
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header {
+      justify-content: space-between;
+      margin: 0 0 18px;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0;
+    }
+    b {
+      color: #82dbc0;
+      font: 600 14px Arial;
+      letter-spacing: 0.08em;
+    }
+    label,
+    small,
+    p {
+      color: #afbed0;
+      font-size: 14px;
+    }
+    nav {
+      margin-bottom: 20px;
+      align-items: end;
+    }
+    label {
+      flex: 1;
+      min-width: 0;
+    }
+    button,
+    select,
+    a {
+      cursor: pointer;
+      font: inherit;
+      color: #fff;
+      padding: 8px 14px;
+      border: 1px solid #354153;
+      border-radius: 8px;
+      background: #1b2431;
+      text-decoration: none;
+    }
+    select {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      height: 44px;
+      font-size: 16px;
+    }
+    button:hover,
+    a:hover {
+      border-color: #82dbc0;
+    }
+    button {
+      height: 44px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    img,
+    aside {
+      border-radius: 12px;
+      border: 1px solid #202b37;
+      background: #11151b;
+      width: 100%;
+    }
+    aside {
+      padding: 18px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .tools {
+      gap: 8px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 65vh;
+      overflow: auto;
+      line-height: 1.6;
+      color: #d9e1ee;
+      margin-bottom: 0;
+      padding-right: 8px;
+      font:
+        14px/1.6 Consolas,
+        monospace;
+    }
+    p {
+      margin: 9px 0 16px;
+    }
+    #copy {
+      background: #91e1c8;
+      color: #091812;
+      font-weight: 600;
+    }
+    @media (max-width: 840px) {
+      .layout {
+        display: block;
+      }
+      aside {
+        margin-top: 12px;
+      }
+      header {
+        flex-wrap: wrap;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px;
+      }
+      nav label:last-child {
+        grid-column: 1;
+      }
+      #swap {
+        grid-column: 2;
+        grid-row: 1/3;
+        align-self: center;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      select {
+        font-size: 14px;
+        padding: 6px;
+      }
+      pre {
+        max-height: none;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1><b>T-WRAP</b>　车型板件对照</h1>
+      <small>12 款模板　/　132 个转换方向　/　离线查看</small>
+    </header>
+    <nav>
+      <label>原车型<select id="from"></select></label
+      ><button id="swap" title="交换原车型和目标车型" aria-label="交换车型">⇄</button
+      ><label>目标车型<select id="to"></select></label>
+    </nav>
+    <div class="layout">
+      <div>
+        <img id="guide" alt="按左右侧和板件匹配的第三张参考图" />
+        <p>
+          左边为原车型，右边为目标车型。字母表示同一块内的子区域。横线表示缺少对应板件，目标多出的区域仅保留底色。
+        </p>
+      </div>
+      <aside>
+        <div class="tools">
+          <h2>转换提示词</h2>
+          <a id="png">保存对应图</a><button id="copy">复制提示词</button>
+        </div>
+        <p>
+          搭配原车贴、目标蒙版和板件对应图依次使用。这里展示程序生成的默认提示词，未追加个人要求。实际出图后请核对车门接缝、尾门下沿和编号。
+        </p>
+        <pre id="words" tabindex="0"></pre>
+      </aside>
+    </div>
+  </main>
+  <script>
+    const { cars, pairs } = DATA_HERE
+    const $ = (id) => document.getElementById(id),
+      a = $('from'),
+      b = $('to')
+    for (const { id, name, variant } of cars)
+      for (const el of [a, b]) el.add(new Option(name + ' ' + variant, id))
+    a.value = 'modely'
+    b.value = 'model3'
+    let lastA, lastB
+    function update() {
+      if (a.value === b.value) b.value = lastA
+      lastA = a.value
+      lastB = b.value
+      for (const o of b.options) o.disabled = o.value === lastA
+      const key = lastA + '-to-' + lastB,
+        item = pairs[key]
+      $('guide').src = $('png').href = item.map
+      $('png').download = key + '.png'
+      $('words').textContent = item.text
+      $('words').scrollTop = 0
+      $('copy').textContent = '复制提示词'
+    }
+    a.onchange = b.onchange = update
+    $('swap').onclick = () => {
+      a.value = lastB
+      b.value = lastA
+      update()
+    }
+    $('copy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($('words').textContent)
+        $('copy').textContent = '已复制'
+      } catch {
+        getSelection().selectAllChildren($('words'))
+        $('copy').textContent = '请按 Ctrl+C'
+      }
+    }
+    update()
+  </script>
+</html>

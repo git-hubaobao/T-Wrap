@@ -1,4 +1,4 @@
-# T-Wrap 1.5.2 vehicle models and attribution
+# T-Wrap 1.6.0 vehicle models and attribution
 
 The Highland and Cybertruck assets below use the [Creative Commons Attribution 4.0 International license](https://creativecommons.org/licenses/by/4.0/). The original credits and earlier adaptation notes are preserved in [CREDITS.md](CREDITS.md), [manifest.json](manifest.json) and [CREDITS-TRUCK.md](CREDITS-TRUCK.md). Paths to source files and tooling in those original notes refer to the upstream repositories.
 
