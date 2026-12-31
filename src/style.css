@@ -879,17 +879,43 @@ textarea::placeholder {
 }
 .range {
   display: grid;
-  grid-template-columns: 62px 1fr 44px;
+  grid-template-columns: 62px minmax(0, 1fr) 62px;
   align-items: center;
   gap: 10px;
   min-height: 24px;
   color: #c5c7ca;
 }
-.range b {
-  text-align: right;
+.rangeValue {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 6px 0 3px;
+  border: 1px solid #393b3f;
+  border-radius: 6px;
+  background: #282a2e;
   color: #f4f4f5;
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  cursor: text;
+}
+.rangeValue:hover {
+  border-color: #63666b;
+}
+.rangeValue:focus-within {
+  background: #141517;
+  border-color: var(--lime);
+}
+.rangeValue input[type='number'] {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  text-align: right;
+}
+.rangeValue span {
+  color: var(--dim);
+  font-size: 12px;
 }
 input[type='range'] {
   margin: 0;

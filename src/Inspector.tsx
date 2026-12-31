@@ -25,63 +25,58 @@ import {
 } from 'lucide-react'
 import { blends, clamp, fonts, pathFor, type Layer, type Kind } from './studio'
 import type { Tool } from './Board'
-export function Value({
-  label,
-  value,
-  min,
-  max,
-  change,
-}: {
+type NumericProps = {
   label: string
   value: number
   min: number
   max: number
   change: (n: number) => void
-}) {
-  const [s, set] = useState('' + value)
-  useEffect(() => set('' + value), [value])
-  const apply = () => {
-    const n = clamp(Math.round(+s || 0), min, max)
-    change(n)
-    set('' + n)
-  }
+}
+
+function NumericInput({ label, value, min, max, change }: NumericProps) {
+  return (
+    <input
+      key={value}
+      aria-label={label}
+      type="number"
+      min={min}
+      max={max}
+      defaultValue={value}
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={({ currentTarget: input }) => {
+        const n = input.valueAsNumber
+        const next = Number.isFinite(n) && n !== value ? clamp(Math.round(n), min, max) : value
+        input.value = String(next)
+        if (next !== value) change(next)
+      }}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          e.currentTarget.value = String(value)
+        } else if (e.key !== 'Enter') return
+        e.preventDefault()
+        e.currentTarget.blur()
+      }}
+    />
+  )
+}
+
+export function Value(props: NumericProps) {
   return (
     <label className="value">
-      <span>{label}</span>
-      <input
-        aria-label={label}
-        type="number"
-        min={min}
-        max={max}
-        value={s}
-        onChange={(e) => set(e.target.value)}
-        onBlur={apply}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur()
-        }}
-      />
+      <span>{props.label}</span>
+      <NumericInput {...props} />
     </label>
   )
 }
-export function Range({
-  label,
-  value,
-  min,
-  max,
-  unit,
-  change,
-}: {
-  label: string
-  value: number
-  min: number
-  max: number
-  unit: string
-  change: (n: number) => void
-}) {
+export function Range({ unit, ...props }: NumericProps & { unit: string }) {
+  const { label, value, min, max, change } = props
   return (
-    <label className="range">
-      <span>{label}</span>
+    <div className="range">
+      <label htmlFor={'slider-' + label}>{label}</label>
       <input
+        id={'slider-' + label}
         type="range"
         aria-label={label}
         min={min}
@@ -93,11 +88,11 @@ export function Range({
             'linear-gradient(to right,var(--lime) ' + ((value - min) / (max - min)) * 100 + '%,#494c50 0)',
         }}
       />
-      <b>
-        {value}
-        {unit}
-      </b>
-    </label>
+      <label className="rangeValue">
+        <NumericInput {...props} label={label + '数值'} />
+        <span aria-hidden="true">{unit}</span>
+      </label>
+    </div>
   )
 }
 function Color({ value, change }: { value: string; change: (c: string) => void }) {

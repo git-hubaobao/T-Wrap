@@ -436,10 +436,19 @@ function Studio({ initial, profile, warning }: { initial: Project; profile: Prof
   useEffect(() => {
     document.querySelector('.layer.selected')?.scrollIntoView({ block: 'nearest' })
   }, [layer.id])
+  const [saveRequested, setSaveRequested] = useState(false)
   function save() {
+    // Blur commits numeric edits. Serialize after React applies that edit.
+    const active = document.activeElement
+    if (active instanceof HTMLInputElement && active.type === 'number') active.blur()
+    setSaveRequested(true)
+  }
+  useEffect(() => {
+    if (!saveRequested) return
+    setSaveRequested(false)
     download(new Blob([JSON.stringify(doc)], { type: 'application/json' }), (doc.name || 'T-Wrap') + '.twrap')
     fileMenu(false)
-  }
+  }, [saveRequested, doc])
   async function load(file?: File) {
     if (!file) return
     if (busy) return toast('请等待当前生成结束或取消后再切换项目')
