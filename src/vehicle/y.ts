@@ -13,7 +13,7 @@ export function bindPaint(root: T.Group, paint: T.Material, model: string): T.Gr
       // Paired faces in the panoramic windscreen otherwise blend and sort
       // against the cabin twice, creating dark patches in the Model X.
       mat.color.set('#1c2330')
-      mat.roughness = 0.22
+      mat.roughness = 0.31
       mat.metalness = 0.24
       mat.side = T.FrontSide
       mat.transparent = false

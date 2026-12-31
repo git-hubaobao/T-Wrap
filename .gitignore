@@ -16,3 +16,4 @@ Thumbs.db
 .playwright-cli/
 
 /public/templates/
+/local-models/

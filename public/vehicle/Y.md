@@ -20,14 +20,19 @@ Use this exact snapshot for provenance, as later releases use different models a
   by **763468712**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   Garage for Tesla repaired holes and normals, adapted glass, screen and materials,
   simplified, rotated and compressed the mesh (src/modely_classic.glb, Git blob b48a9f8029d8c096f769c95ad252f67f52f4e2bc).
-  T-Wrap normalized the body, split panels, adapted the materials, and added template UVs.
+  T-Wrap normalized the body, split panels, refined glass and fender shading,
+  adapted the materials, and added template UVs.
 * **modely-2025-base.glb**, **modely-2025-premium.glb**, **modely-2025-performance.glb** and
   **modely-l.glb** derive from the MIT-licensed Garage for Tesla 2025+ Model Y by
   **Diogo Pires** (src/modely_juniper.glb, Git blob 067c1841d916df4c760aa8f009eeadbf1d0bf388).
-  T-Wrap prepared separate panel projections, wheel sets, lights and body treatments,
-  adapting the Base fascia and split lights, Performance air intakes, splitter and spoiler,
-  and the Model Y L extended rear cabin, longer wheelbase and two-tone wheels.
-  The Premium vehicle retains the reference Juniper body. All variants are recompressed using meshopt.
+  T-Wrap prepared separate panel projections, wheel sets, lights and body treatments.
+  Base uses a rebuilt fascia with split upper lights, a wide lower grille and a narrower rear light bar.
+  Premium retains the original Juniper panel contours and separate lower lights.
+  Performance has recessed corner ducts, a reshaped lower lip, rear side vents,
+  a twin-bay diffuser and a deck spoiler. Model Y L has a longer wheelbase, a
+  higher rear cabin, revised rear glazing, a separate spoiler and two-tone wheels.
+  The panoramic glazing and window surfaces were subdivided, and the five
+  variants use higher precision normals and meshopt compression.
 
 ## Garage for Tesla MIT notice
 

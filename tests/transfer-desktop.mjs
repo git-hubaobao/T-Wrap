@@ -118,6 +118,10 @@ try {
   })
   assert.equal(path.resolve(await app.evaluate(({ app }) => app.getPath('userData'))), profile)
   page = await app.firstWindow()
+  const modelsRead = new Set()
+  page.on('response', response => {
+    if (response.ok() && response.url().endsWith('.glb')) modelsRead.add(response.url())
+  })
   page.setDefaultTimeout(20000)
   page.on('pageerror', (e) => errors.push(e.message))
   const button = (name) => page.getByRole('button', { name, exact: true })
@@ -210,6 +214,12 @@ try {
     const canvas = page.locator('.stage.studio canvas')
     await canvas.waitFor()
     await page.locator('.stage.studio [role=status]').waitFor({ state: 'hidden' })
+    assert.equal(await canvas.getAttribute('data-vehicle'), id)
+    if (pack) assert.equal(await canvas.getAttribute('data-source'), process.argv.includes('--local') ? 'local' : 'bundled')
+    if (pack && process.argv.includes('--local')) {
+      const loaded = [...modelsRead].some(url => url.endsWith('/resources/vehicles/' + id + '.glb'))
+      assert.ok(loaded, id + ' local asset was not read: ' + [...modelsRead].join(', '))
+    }
     const shot = await canvas.screenshot({ path: path.join(out, id + '.png') })
     const pixels = await sharp(shot).removeAlpha().raw().toBuffer()
     let painted = 0
@@ -229,7 +239,8 @@ try {
   assert.deepEqual(errors, [])
   assert.equal(requests, 15)
   await writeFile(path.join(out, 'report.json'), JSON.stringify({
-    executablePath, requests, results, mock: true, cancelled: true, rejected: true, emptyRejected: true,
+    executablePath, requests, results, vehicles: [...modelsRead].map(url => url.split('/').slice(-2).join('/')),
+    mock: true, cancelled: true, rejected: true, emptyRejected: true,
   }, null, 2))
 } catch (error) {
   await page?.screenshot({ path: path.join(out, 'failure.png') }).catch(() => {})

@@ -33,7 +33,6 @@ function setup(container: HTMLDivElement, model: string, report: (s: string) => 
   const distance = truck ? 12 : long ? 10.7 : 10
   const element = renderer.domElement
   Object.assign(element.style, { display: 'block', height: '100%', width: '100%', cursor: 'grab' })
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
   container.appendChild(element)
   const environment = lighting(renderer, scene)
   const controls = new OrbitControls(camera, element)
@@ -76,7 +75,10 @@ function setup(container: HTMLDivElement, model: string, report: (s: string) => 
     const fitHeight = current === 'top' ? 3.06 : 3.12
     camera.fov = T.MathUtils.radToDeg(2 * Math.atan(Math.max(fitHeight, fitWidth / camera.aspect) / 20))
     camera.updateProjectionMatrix()
-    renderer.setSize(w, h, false)
+    // Supersample thin chrome and glass edges on standard-density displays.
+    // Limit the extra work on large monitors.
+    const ratio = Math.min(2, Math.max(window.devicePixelRatio || 1, Math.min(1.4, Math.sqrt(2200000 / (w * h)))))
+    renderer.setDrawingBufferSize(w, h, ratio)
     request()
   }
   const observer = new ResizeObserver(resize)
@@ -90,7 +92,7 @@ function setup(container: HTMLDivElement, model: string, report: (s: string) => 
     metalness: 0.18,
     roughness: 0.39,
     clearcoat: 0.65,
-    clearcoatRoughness: 0.26,
+    clearcoatRoughness: 0.33,
     side: T.DoubleSide,
   })
   let edit: VehicleEdit | undefined
@@ -101,6 +103,8 @@ function setup(container: HTMLDivElement, model: string, report: (s: string) => 
         release(car)
         return
       }
+      element.dataset.vehicle = model
+      element.dataset.source = window.tWrapVehicles?.includes(model) ? 'local' : 'bundled'
       scene.add(car, contactShadow(car))
       interaction = vehicleInteraction(element, car, material, camera, controls, model)
       interaction.update(edit)
@@ -185,6 +189,11 @@ export default function Vehicle({ model, texture, revision, view, reset, spin, e
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <div ref={host} style={{ width: '100%', height: '100%' }} />
+      {!message && window.tWrapVehicles?.includes(model) && (
+        <span style={{ position: 'absolute', left: 14, bottom: 12, color: '#abb6c3', fontSize: 12, pointerEvents: 'none' }}>
+          本地车型网格
+        </span>
+      )}
       {message && (
         <span
           role="status"

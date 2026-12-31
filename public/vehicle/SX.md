@@ -13,4 +13,5 @@ See its [third-party credits and modification history](https://github.com/diogop
 
 Garage for Tesla rotated and compressed the assets and adjusted material assignments.
 T-Wrap normalised the geometry to metres, separated the painted panels, fitted UVs to each public wrap template, adjusted glass, lights and finishes and recompressed the meshes with meshopt.
+The updated Plaid and X meshes replace the lower front shell and include inset ducts, grille walls and lips. Plaid has a separate rear diffuser and spoiler. X adds subdivided body panels and glass, revised lower lights and dark hatch trim. The standard S omits the Plaid spoiler.
 These are independent visual approximations. Verify seams on the vehicle.

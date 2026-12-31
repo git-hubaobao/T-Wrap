@@ -206,15 +206,20 @@ export function sedan(root: T.Group, paint: T.Material, model: Highland) {
       swap(paint)
     } else {
       mesh.geometry.applyMatrix4(mesh.matrixWorld)
-      if (id === 8 || id === 5 || id === 7) {
+      if (id === 4) {
+        // The zero-roughness window surround produces a broken one-pixel
+        // specular line when the preview fits the entire car on screen.
+        mat.roughness = 0.38
+        mat.envMapIntensity = 0.58
+      } else if (id === 8 || id === 5 || id === 7) {
         mat.color.set('#131820')
         mat.metalness = 0.29
-        mat.roughness = 0.12
-        mat.opacity = id === 8 ? 0.93 : 0.79
+        mat.roughness = 0.255
+        mat.opacity = id === 8 ? 0.95 : 0.91
         mat.transparent = true
         mat.depthWrite = false
         mat.side = T.FrontSide
-        mat.envMapIntensity = 0.68
+        mat.envMapIntensity = 0.56
       } else if (id === 11 || id === 12) {
         mat.color.set('#101117')
         mat.roughness = 0.55

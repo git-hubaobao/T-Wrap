@@ -4,7 +4,17 @@ const fs = require('node:fs/promises')
 const { registerAi } = require('./ai.cjs')
 app.setName('T-Wrap')
 app.setAppUserModelId('studio.twrap.desktop')
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // Discover optional, user-owned models once per session. Only pass IDs to the sandbox.
+  const localVehicles = app.isPackaged
+    ? await fs.readdir(path.join(process.resourcesPath, 'vehicles'), { withFileTypes: true })
+        .then(entries => entries.filter(e => e.isFile() && /^[a-z0-9-]+\.glb$/.test(e.name))
+          .map(e => e.name.slice(0, -4)))
+        .catch(error => {
+          if (error.code !== 'ENOENT') console.warn('无法读取本地车型目录', error.code)
+          return []
+        })
+    : []
   Menu.setApplicationMenu(null)
   const win = new BrowserWindow({
     width: 1540,
@@ -19,6 +29,7 @@ app.whenReady().then(() => {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: ['--twrap-vehicles=' + localVehicles.join(',')],
     },
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

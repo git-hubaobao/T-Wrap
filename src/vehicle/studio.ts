@@ -33,11 +33,19 @@ export function lighting(renderer: T.WebGLRenderer, scene: T.Scene) {
   scene.environmentIntensity = 0.76
   generator.dispose()
   env.dispose()
-  const key = new T.DirectionalLight(0xfffdf9, 0.99)
-  key.position.set(4, 5, -4)
-  const rim = new T.DirectionalLight(0xe1eeff, 0.74)
-  rim.position.set(-4, 4, 3)
-  scene.add(key, rim, new T.HemisphereLight(0xf6f9ff, 0x898993, 0.55))
+  // Spread direct light across each softbox to avoid a clipped pinpoint
+  // reflection on curved windshields and bumper shoulders at low angles.
+  for (const [color, x, z, power] of [
+    [0xfffdf9, 4, -4, 0.69],
+    [0xe1eeff, -4, 3, 0.51],
+  ]) {
+    for (const offset of [-1, 0, 1]) {
+      const light = new T.DirectionalLight(color, power / 3)
+      light.position.set(x + offset, 4.5, z + offset)
+      scene.add(light)
+    }
+  }
+  scene.add(new T.HemisphereLight(0xf6f9ff, 0x898993, 0.85))
   return target
 }
 

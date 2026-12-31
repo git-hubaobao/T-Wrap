@@ -20,17 +20,26 @@ export function classic(root: T.Group, paint: T.Material): T.Group {
       panels++
     } else if (mat.name.startsWith('glass.')) {
       mat.color.set('#101723')
-      mat.roughness = 0.25
-      mat.metalness = 0.28
-      mat.opacity = mat.name === 'glass.1' ? 1 : 0.99
-      mat.transparent = mat.opacity < 1
+      mat.roughness = 0.29
+      mat.metalness = 0.22
+      // Use one opaque tinted surface so the inner pane cannot blend through the outer glass.
+      mat.opacity = 1
+      mat.transparent = false
       mat.depthWrite = true
       mat.side = T.FrontSide
       mat.envMapIntensity = 0.57
     } else if (mat.name === 'tembus_red.0') {
-      mat.opacity = 0.5
+      mat.color.set('#222632')
+      mat.opacity = 0.84
       mat.roughness = 0.17
       mat.depthWrite = false
+    } else if (mesh.name.startsWith('platnomor_platnomor')) {
+      mesh.material = new T.MeshStandardMaterial({ color: '#303135', roughness: 0.42 })
+    } else if (mat.name === 'light_pantulan.0') {
+      mat.emissiveIntensity = 0
+      mat.color.set('#3d2627')
+    } else if (mat.name.startsWith('hub_')) {
+      mat.color.set('#31353b')
     } else if (mat.name === 'wheels.4') {
       mat.color.set('#3b4047')
       mat.roughness = 0.63
@@ -39,12 +48,12 @@ export function classic(root: T.Group, paint: T.Material): T.Group {
       mat.metalness = 0.46
       mat.roughness = 0.35
     } else if (mat.name === 'movsteer_1.0.1') {
-      mat.color.set('#b6bcc3')
-      mat.roughness = 0.22
-      mat.metalness = 0.9
+      mat.color.set('#1c1f25')
+      mat.roughness = 0.34
+      mat.metalness = 0.45
     }
   })
   for (const mat of oldPaint) mat.dispose()
-  if (panels !== 13) throw Error('Model 3 经典款车漆网格不完整')
+  if (panels !== 14) throw Error('Model 3 经典款车漆网格不完整')
   return car
 }

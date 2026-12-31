@@ -12,7 +12,13 @@ See also the [FormDrive attribution](https://github.com/nesdesignco/FormDrive/bl
 The local adaptation `model3.glb` retains the original body, cabin and trim.
 T-Wrap added independently modeled five-blade wheel covers and tire sidewalls,
 assigned the exterior paint material, and fitted UVs to the sixteen islands
-of the classic Model 3 wrap template. The application aligns the
-model to the ground, scales it to metres, and adjusts glass, lights, wheels
-and metallic finishes. The adapted asset is distributed under CC BY 4.0.
+of the classic Model 3 wrap template. The revised mesh separates exterior
+surfaces from glass edges and panel returns, rebuilds surface normals around
+the wheel arches, bumpers, lights and glazing, and adds a windshield seal.
+New dark air ducts extend below the lower lights. The painted inserts on
+both sides of the lower grille share the front bumper UV island. The
+original paint triangle positions and fitted UVs are unchanged.
+The application aligns the model to the ground, scales it to metres, and
+uses opaque tinted glazing, and darkens the lights, wheels and trim.
+The adapted asset is distributed under CC BY 4.0.
 The projection is approximate. Check placement and seams in the vehicle.
